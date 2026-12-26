@@ -218,41 +218,41 @@ def cmd_extract(_args):
         out_file = OUT_DIR / f"{unit_id}.txt"
 
         lines = [
-            f"# Dossiê Mini-Arco: {u['title']} (`{unit_id}`)",
+            f"# Mini-Arc Dossier: {u['title']} (`{unit_id}`)",
             "",
-            f"- **Onda:** `{wave}`",
+            f"- **Wave:** `{wave}`",
             f"- **NPC IDs:** `{u['npc_ids']}`",
-            f"- **Arquivo de saída exclusivo:** `.dumps/mini_arcs/out/{unit_id}.txt`",
-            f"- **Qs existentes desta unidade:** `{sorted(own_qs)}`",
-            f"- **Qs NOVOS pré-alocados (exclusivos desta unidade):** `{alloc_qs}`",
+            f"- **Exclusive output file:** `.dumps/mini_arcs/out/{unit_id}.txt`",
+            f"- **Existing Qs in this unit:** `{sorted(own_qs)}`",
+            f"- **Pre-allocated NEW Qs (exclusive to this unit):** `{alloc_qs}`",
             "",
-            "> Use APENAS os `Q` existentes + pré-alocados acima ao criar ou editar escolhas.",
-            "> **OBRIGATÓRIO em 100% dos estágios (inclusive o Finale):** todo estágio sem escolha listado abaixo DEVE receber uma escolha de 3 opções (`@1`, `@2`, `@3`) usando o `Q` pré-alocado indicado.",
+            "> Use ONLY the existing + pre-allocated `Q` IDs above when creating or editing choices.",
+            "> **REQUIRED on 100% of stages (including the Finale):** every stage listed below without a choice MUST receive a 3-option choice (`@1`, `@2`, `@3`) using its assigned pre-allocated `Q`.",
             "",
             "---",
             "",
-            "## Estágios do Mini-Arco",
+            "## Mini-Arc Stages",
             "",
         ]
 
         for st in stages:
             key_str = f"{st['talk_file']} {st['talk_msg']}"
-            status = f"já tem `Q{st['existing_choice_q']}`" if st["existing_choice_q"] is not None else f"SEM escolha → use **`Q{st['assigned_q']}`**"
-            lines.append(f"### {st['name']} — Stage {st['stage']} (`prog {st['min_progress']}..{st['max_progress']}`, `{key_str}`, mapa `{st['map']}`)")
+            status = f"already has `Q{st['existing_choice_q']}`" if st["existing_choice_q"] is not None else f"NO choice → use **`Q{st['assigned_q']}`**"
+            lines.append(f"### {st['name']} — Stage {st['stage']} (`prog {st['min_progress']}..{st['max_progress']}`, `{key_str}`, map `{st['map']}`)")
             lines.append(f"- **Status:** {status}")
-            lines.append(f"- **Nota em `npc_arcs[]`:** `{st['comment']}`")
+            lines.append(f"- **Note in `npc_arcs[]`:** `{st['comment']}`")
             if st["story_line"]:
-                lines.append(f"- **Fala base (`pt_story.txt`):**")
+                lines.append(f"- **Base line (`pt_story.txt`):**")
                 lines.append("```text")
                 lines.append(st["story_line"])
                 lines.append("```")
             if st["existing_choices"]:
-                lines.append("- **Escolhas atuais (`pt_choices.txt`):**")
+                lines.append("- **Current choices (`pt_choices.txt`):**")
                 lines.append("```text")
                 lines.extend(st["existing_choices"])
                 lines.append("```")
             if st["existing_echoes"]:
-                lines.append("- **Ecos atuais (`pt_echoes.txt`):**")
+                lines.append("- **Current echoes (`pt_echoes.txt`):**")
                 lines.append("```text")
                 lines.extend(st["existing_echoes"])
                 lines.append("```")
@@ -261,12 +261,12 @@ def cmd_extract(_args):
         if external_cross_qs:
             lines.append("---")
             lines.append("")
-            lines.append("## Referências Cruzadas (Qs de outros NPCs citadas pelos ecos acima)")
+            lines.append("## Cross-References (Qs from other NPCs referenced by the echoes above)")
             lines.append("")
             for cq in external_cross_qs:
-                lines.append(f"### `Q{cq}` (somente leitura — pertence a outro NPC)")
+                lines.append(f"### `Q{cq}` (read-only — belongs to another NPC)")
                 lines.append("```text")
-                lines.extend(choices_by_q.get(cq, [f"(Q{cq} não encontrada em pt_choices.txt)"]))
+                lines.extend(choices_by_q.get(cq, [f"(Q{cq} not found in pt_choices.txt)"]))
                 lines.append("```")
                 lines.append("")
 
@@ -289,15 +289,15 @@ def cmd_extract(_args):
     MANIFEST_PATH.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
     wave_lines = [
-        "# Ondas do Swarm — Mini-Arcos Multi-Escolha",
+        "# Swarm Waves — Multi-Choice Mini-Arcs",
         "",
-        f"- **Total de unidades:** {len(units)}",
-        f"- **Faixa de `Q` pré-alocados:** `Q{manifest['next_q_start']}..Q{manifest['next_q_end']}` (limite atual: `Q1023`)",
+        f"- **Total units:** {len(units)}",
+        f"- **Pre-allocated `Q` range:** `Q{manifest['next_q_start']}..Q{manifest['next_q_end']}` (current limit: `Q1023`)",
         "",
     ]
     for wave in sorted(by_wave):
         uids = by_wave[wave]
-        wave_lines.append(f"## `{wave}` ({len(uids)} unidades)")
+        wave_lines.append(f"## `{wave}` ({len(uids)} units)")
         for uid in uids:
             meta = manifest["units"][uid]
             wave_lines.append(f"- `{uid}` — {meta['title']} (`{meta['dossier']}` → `{meta['output']}`)")
