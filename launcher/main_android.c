@@ -366,6 +366,7 @@ static void conflict_finish(const char *res, int proceed) {
     if (proceed && conflict_then_play) start_game(0);
 }
 
+#ifndef DW3_TARGET_ANDROID
 /* Minimal SHA-1 for pre-launch disc verification on Android (matches psxstack/runtime/disc.c). */
 static void sha1_block(uint32_t h[5], const uint8_t b[64]) {
     uint32_t w[80];
@@ -454,6 +455,7 @@ static int disc_stamp_matches(const char *bin_path, const struct stat *st) {
     fclose(f);
     return ok;
 }
+#endif
 
 /* Pre-launch disc check on Android: dw3_game_main() runs in-process and port_fatal("disc: ...") calls exit(1).
  * Catching missing/unverified discs here lets Android open S_DISC ("CHECK YOUR DISC") instead of closing the app. */
@@ -462,18 +464,33 @@ static void unecm_progress_android(int pct, void *user) {
     char stg[64];
     snprintf(stg, sizeof(stg), "DECOMPRESSING ECM (%d%%)", pct);
     busy(stg);
+    plat_poll(&(Ev){0}, 0);
 }
 
 static int maybe_unecm_android(void) {
     if (!unecm_is_ecm_file(disc_path)) return 0;
-    char out_bin[1200];
-    size_t n = strlen(disc_path);
-    if (n > 8 && strcasecmp(disc_path + n - 8, ".bin.ecm") == 0) {
-        snprintf(out_bin, sizeof(out_bin), "%.*s", (int)(n - 4), disc_path);
-    } else if (n > 4 && strcasecmp(disc_path + n - 4, ".ecm") == 0) {
-        snprintf(out_bin, sizeof(out_bin), "%.*s.bin", (int)(n - 4), disc_path);
+    char out_bin[1200], gdir[700];
+    snprintf(gdir, sizeof(gdir), "%s/game/", game_dir);
+    if (strncmp(disc_path, gdir, strlen(gdir)) == 0) {
+        size_t n = strlen(disc_path);
+        if (n > 8 && strcasecmp(disc_path + n - 8, ".bin.ecm") == 0) {
+            snprintf(out_bin, sizeof(out_bin), "%.*s", (int)(n - 4), disc_path);
+        } else if (n > 4 && strcasecmp(disc_path + n - 4, ".ecm") == 0) {
+            snprintf(out_bin, sizeof(out_bin), "%.*s.bin", (int)(n - 4), disc_path);
+        } else {
+            snprintf(out_bin, sizeof(out_bin), "%.1190s.bin", disc_path);
+        }
     } else {
-        snprintf(out_bin, sizeof(out_bin), "%.1190s.bin", disc_path);
+        const char *base = strrchr(disc_path, '/');
+        base = base ? base + 1 : disc_path;
+        size_t bl = strlen(base);
+        if (bl > 8 && strcasecmp(base + bl - 8, ".bin.ecm") == 0) {
+            snprintf(out_bin, sizeof(out_bin), "%s/game/%.*s", game_dir, (int)(bl - 4), base);
+        } else if (bl > 4 && strcasecmp(base + bl - 4, ".ecm") == 0) {
+            snprintf(out_bin, sizeof(out_bin), "%s/game/%.*s.bin", game_dir, (int)(bl - 4), base);
+        } else {
+            snprintf(out_bin, sizeof(out_bin), "%s/game/%.400s.bin", game_dir, base);
+        }
     }
     busy("DECOMPRESSING ECM (0%)");
     char uerr[160] = "";
@@ -495,6 +512,10 @@ static int disc_check_android(const char *path) {
     if (r == PORT_DISC_BAD_ARCHIVE) return DISC_BAD_ARCHIVE;
     if (r == PORT_DISC_BAD_PBP) return DISC_BAD_PBP;
     if (r == PORT_DISC_BAD_ISO2048) return DISC_BAD_ISO2048;
+    if (r == PORT_DISC_NEEDS_UNECM) {
+        snprintf(last_err, sizeof(last_err), "ECM disc: select the .ecm file directly to decompress");
+        return DISC_BAD_FILE;
+    }
     if (r == PORT_DISC_BAD_FILE) return DISC_BAD_FILE;
     return DISC_BAD_IMAGE;
 #else
@@ -1161,7 +1182,7 @@ static void draw_error(void) {
 
 static void draw_disc(void) {
     const int img = disc_bad == DISC_BAD_IMAGE;
-    const char *title = disc_bad == DISC_BAD_ARCHIVE ? "COMPRESSED ARCHIVE — EXTRACT FIRST"
+    const char *title = disc_bad == DISC_BAD_ARCHIVE ? "COMPRESSED ARCHIVE - EXTRACT FIRST"
                       : disc_bad == DISC_BAD_PBP     ? "PSP EBOOT (.PBP) IS NOT SUPPORTED"
                       : disc_bad == DISC_BAD_ISO2048 ? "2048-BYTE .ISO IS MISSING AUDIO/FMV"
                       : img                          ? "NOT THE VERIFIED DISC IMAGE"

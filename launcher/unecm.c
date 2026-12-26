@@ -1,10 +1,19 @@
 #include "unecm.h"
+#include "compat.h"
 
 #include <errno.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#ifdef _WIN32
+#define unecm_seek(f, o, w) _fseeki64((f), (o), (w))
+#define unecm_tell(f) ((long long)_ftelli64((f)))
+#else
+#define unecm_seek(f, o, w) fseeko((f), (off_t)(o), (w))
+#define unecm_tell(f) ((long long)ftello((f)))
+#endif
 
 static uint8_t ecc_f_lut[256];
 static uint8_t ecc_b_lut[256];
@@ -117,6 +126,7 @@ int unecm_decompress(const char *in_path, const char *out_path,
     long long in_size = 0;
     uint32_t out_edc = 0;
     int last_pct = -1;
+    int tmp_created = 0;
     int ok = 0;
 
     eccedc_init();
@@ -127,9 +137,9 @@ int unecm_decompress(const char *in_path, const char *out_path,
         if (err && err_size) snprintf(err, err_size, "cannot open %s: %s", in_path, strerror(errno));
         goto done;
     }
-    if (fseek(in, 0, SEEK_END) == 0) {
-        in_size = ftell(in);
-        fseek(in, 0, SEEK_SET);
+    if (unecm_seek(in, 0, SEEK_END) == 0) {
+        in_size = unecm_tell(in);
+        unecm_seek(in, 0, SEEK_SET);
     }
     if (fread(hdr, 1, 4, in) != 4 || memcmp(hdr, "ECM\0", 4) != 0) {
         if (err && err_size) snprintf(err, err_size, "not an ECM file");
@@ -142,6 +152,7 @@ int unecm_decompress(const char *in_path, const char *out_path,
         if (err && err_size) snprintf(err, err_size, "cannot create %s: %s", tmp_path, strerror(errno));
         goto done;
     }
+    tmp_created = 1;
     copy_buf = (uint8_t *)malloc(65536);
     if (!copy_buf) {
         if (err && err_size) snprintf(err, err_size, "out of memory");
@@ -235,7 +246,7 @@ int unecm_decompress(const char *in_path, const char *out_path,
         }
 
         if (progress && in_size > 0) {
-            long pos = ftell(in);
+            long long pos = unecm_tell(in);
             int pct = pos > 0 ? (int)((pos * 100LL) / in_size) : 0;
             if (pct > 100) pct = 100;
             if (pct != last_pct) {
@@ -264,7 +275,7 @@ int unecm_decompress(const char *in_path, const char *out_path,
         goto done;
     }
     out = NULL;
-    if (rename(tmp_path, out_path) != 0) {
+    if (rename_over(tmp_path, out_path) != 0) {
         if (err && err_size) snprintf(err, err_size, "rename failed: %s", strerror(errno));
         goto done;
     }
@@ -272,10 +283,8 @@ int unecm_decompress(const char *in_path, const char *out_path,
 
 done:
     free(copy_buf);
-    if (out) {
-        fclose(out);
-        remove(tmp_path);
-    }
+    if (out) fclose(out);
+    if (!ok && tmp_created) remove(tmp_path);
     if (in) fclose(in);
     return ok ? 0 : -1;
 }

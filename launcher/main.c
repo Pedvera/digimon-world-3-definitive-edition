@@ -1403,7 +1403,7 @@ static int draw_disc(void) {
         "NTSC/USA, patched or differently ripped images don't pass.",
     };
     const int img = disc_bad == DISC_BAD_IMAGE, rl = recomp_active();
-    const char *title = disc_bad == DISC_BAD_ARCHIVE ? "COMPRESSED ARCHIVE — EXTRACT FIRST"
+    const char *title = disc_bad == DISC_BAD_ARCHIVE ? "COMPRESSED ARCHIVE - EXTRACT FIRST"
                       : disc_bad == DISC_BAD_PBP     ? "PSP EBOOT (.PBP) IS NOT SUPPORTED"
                       : disc_bad == DISC_BAD_ISO2048 ? "2048-BYTE .ISO IS MISSING AUDIO/FMV"
                       : img                          ? "NOT THE VERIFIED DISC IMAGE"
@@ -1882,6 +1882,7 @@ static void unecm_progress_pc(int pct, void *user) {
     snprintf(stg, sizeof(stg), "DECOMPRESSING ECM (%d%%)", pct);
     load_draw(&c, plat_now_ms() - launch_t0, stg, pct);
     plat_present();
+    plat_poll(&(Ev){0}, 0);
 }
 
 static int maybe_unecm_disc(void) {
@@ -1900,6 +1901,8 @@ static int maybe_unecm_disc(void) {
     if (unecm_decompress(disc_path, out_bin, unecm_progress_pc, NULL, uerr, sizeof(uerr)) != 0) {
         snprintf(last_err, sizeof(last_err), "unecm: %.140s", uerr);
         disc_bad = DISC_BAD_FILE;
+        sel = 0;
+        cur_screen = -1;
         screen = S_DISC;
         return -1;
     }
